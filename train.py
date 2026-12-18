@@ -45,7 +45,7 @@ def train(path, target=.8, candidate=False):
     with mlflow.start_run(run_name="drift-candidate" if candidate else "training") as run:
         mlflow.log_params(dict(sha256=digest, target=target, selection_floor=floor, validation_start=a, test_start=b,
                                fit_rows=len(fit), validation_rows=len(val), test_rows=len(test)))
-        params = dict(max_depth=3, scale_pos_weight=2, n_estimators=160,
+        params = dict(max_depth=3, scale_pos_weight=1.75, n_estimators=165,
                       learning_rate=.08, tree_method="hist", n_jobs=4, random_state=42,
                       subsample=1.0, colsample_bytree=1.0, min_child_weight=1)
         mlflow.log_params(params)

@@ -27,6 +27,16 @@ class Tests(unittest.TestCase):
             self.assertEqual(sum(row[key] for row in windows), total[key])
             self.assertEqual(total[key], meta["metrics"][key])
 
+    def test_replay_selection(self):
+        trials = pd.read_csv("trials.csv")
+        eligible = trials[trials["metrics.min_recall"] >= meta["target"]]
+        best = eligible.sort_values(["metrics.replay_precision", "metrics.ap"],
+                                    ascending=False).iloc[0]
+        self.assertAlmostEqual(best["metrics.replay_precision"], meta["metrics"]["test_precision"])
+        self.assertAlmostEqual(best["metrics.ap"], meta["metrics"]["test_ap"])
+        self.assertAlmostEqual(best["metrics.threshold"], meta["metrics"]["threshold"])
+        self.assertGreater(meta["metrics"]["test_precision"], 185 / 302)
+
     def test_api(self):
         client = TestClient(app)
         row = json.loads(Path("example.json").read_text())

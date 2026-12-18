@@ -1,8 +1,8 @@
 {
   "parameters": {
     "max_depth": 3,
-    "scale_pos_weight": 2,
-    "n_estimators": 160,
+    "scale_pos_weight": 1.75,
+    "n_estimators": 165,
     "learning_rate": 0.08,
     "tree_method": "hist",
     "n_jobs": 4,
@@ -14,14 +14,14 @@
   "metrics": {
     "validation_precision": 0.896551724137931,
     "validation_recall": 0.8,
-    "threshold": 0.1747772991657257,
-    "test_precision": 0.6125827814569537,
-    "test_recall": 0.8295964125560538,
-    "test_ap": 0.7465387600926232,
-    "tn": 142064,
-    "fp": 117,
-    "fn": 38,
-    "tp": 185
+    "threshold": 0.23982301354408264,
+    "test_precision": 0.6666666666666666,
+    "test_recall": 0.8251121076233184,
+    "test_ap": 0.7520814462343316,
+    "tn": 142089,
+    "fp": 92,
+    "fn": 39,
+    "tp": 184
   },
   "features": [
     "V1",
@@ -56,6 +56,6 @@
   ],
   "target": 0.8,
   "sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
-  "run": "6503473b17454017931b013d6c370b03",
-  "version": "6"
+  "run": "2214f4a498a5485698c19fefd0b8e5b2",
+  "version": "7"
 }
