@@ -1,13 +1,25 @@
 {
+  "parameters": {
+    "max_depth": 3,
+    "scale_pos_weight": 2,
+    "n_estimators": 160,
+    "learning_rate": 0.08,
+    "tree_method": "hist",
+    "n_jobs": 4,
+    "random_state": 42,
+    "subsample": 1.0,
+    "colsample_bytree": 1.0,
+    "min_child_weight": 1
+  },
   "metrics": {
-    "validation_precision": 0.9137931034482759,
-    "validation_recall": 0.8153846153846154,
-    "threshold": 0.16305187344551086,
-    "test_precision": 0.6085526315789473,
+    "validation_precision": 0.896551724137931,
+    "validation_recall": 0.8,
+    "threshold": 0.1747772991657257,
+    "test_precision": 0.6125827814569537,
     "test_recall": 0.8295964125560538,
-    "test_ap": 0.7647911574421734,
-    "tn": 142062,
-    "fp": 119,
+    "test_ap": 0.7465387600926232,
+    "tn": 142064,
+    "fp": 117,
     "fn": 38,
     "tp": 185
   },
@@ -44,6 +56,6 @@
   ],
   "target": 0.8,
   "sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
-  "run": "89de58410a3b476bbfc6bdc8ad4625d6",
-  "version": "3"
+  "run": "6503473b17454017931b013d6c370b03",
+  "version": "6"
 }

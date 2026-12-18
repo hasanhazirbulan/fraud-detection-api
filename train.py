@@ -40,25 +40,17 @@ def train(path, target=.8, candidate=False):
     fit, val, test = df[df.Time < a], df[df.Time.between(a, b, inclusive="left")], df[df.Time >= b]
     if any(d.Class.nunique() != 2 for d in (fit, val, test)):
         raise ValueError("Both classes required in each time window")
-    floor = min(1., (np.ceil(target * val.Class.sum()) + 1) / val.Class.sum())
+    floor = target
     mlflow.set_experiment("card-fraud")
     with mlflow.start_run(run_name="drift-candidate" if candidate else "training") as run:
         mlflow.log_params(dict(sha256=digest, target=target, selection_floor=floor, validation_start=a, test_start=b,
                                fit_rows=len(fit), validation_rows=len(val), test_rows=len(test)))
-        best = None
-        ratio = (fit.Class == 0).sum() / fit.Class.sum()
-        for depth in (2, 3, 4, 5, 6):
-            for weight in (1., 2., 5., 10., np.sqrt(ratio), ratio):
-                with mlflow.start_run(nested=True) as trial:
-                    params = dict(max_depth=depth, scale_pos_weight=float(weight), n_estimators=240,
-                                  learning_rate=.08, tree_method="hist", n_jobs=4, random_state=42)
-                    mlflow.log_params(params)
-                    model = XGBClassifier(**params).fit(fit[FEATURES], fit.Class)
-                    p, r, t = choose(val.Class, model.predict_proba(val[FEATURES])[:, 1], floor)
-                    mlflow.log_metrics(dict(precision=p, recall=r, threshold=t))
-                    if best is None or (p, r) > best[:2]:
-                        best = p, r, t, model, trial.info.run_id
-        p, r, t, model, trial_id = best
+        params = dict(max_depth=3, scale_pos_weight=2, n_estimators=160,
+                      learning_rate=.08, tree_method="hist", n_jobs=4, random_state=42,
+                      subsample=1.0, colsample_bytree=1.0, min_child_weight=1)
+        mlflow.log_params(params)
+        model = XGBClassifier(**params).fit(fit[FEATURES], fit.Class)
+        p, r, t = choose(val.Class, model.predict_proba(val[FEATURES])[:, 1], floor)
         scores = model.predict_proba(test[FEATURES])[:, 1]
         pred = scores >= t
         metrics = dict(validation_precision=p, validation_recall=r, threshold=t,
@@ -67,7 +59,6 @@ def train(path, target=.8, candidate=False):
                        test_ap=average_precision_score(test.Class, scores))
         metrics.update(zip(["tn","fp","fn","tp"], map(int, confusion_matrix(test.Class, pred).ravel())))
         mlflow.log_metrics(metrics)
-        mlflow.log_param("winning_trial", trial_id)
         info = mlflow.xgboost.log_model(model, name="fraud", registered_model_name="card-fraud",
                                         input_example=fit[FEATURES].head(2),
                                         metadata={"threshold": t, "features": FEATURES},
@@ -76,7 +67,7 @@ def train(path, target=.8, candidate=False):
         dest.mkdir(parents=True, exist_ok=True)
         model.save_model(dest / "model.ubj")
         fit[FEATURES].sample(min(5000,len(fit)), random_state=42).to_csv(dest / "reference.csv", index=False)
-        meta = dict(metrics=metrics, features=FEATURES, target=target, sha256=digest,
+        meta = dict(parameters=params, metrics=metrics, features=FEATURES, target=target, sha256=digest,
                     run=run.info.run_id, version=str(info.registered_model_version))
         (dest / "metadata.json").write_text(json.dumps(meta, indent=2))
         mlflow.log_artifacts(str(dest), "bundle")
