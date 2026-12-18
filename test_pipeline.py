@@ -1,3 +1,5 @@
+import json
+import numpy as np
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -15,7 +17,7 @@ class Tests(unittest.TestCase):
 
     def test_api(self):
         client = TestClient(app)
-        row = pd.read_csv("bundle/reference.csv").iloc[0].to_dict()
+        row = json.loads(Path("example.json").read_text())
         result = client.post("/predict", json=row).json()
         self.assertEqual(result["flag"], result["score"] >= meta["metrics"]["threshold"])
         for bad in ({}, dict(row, Class=1), dict(row, Amount=-1)):
@@ -23,11 +25,13 @@ class Tests(unittest.TestCase):
 
     @patch("monitor.train")
     def test_trigger(self, train):
-        data = pd.read_csv("bundle/reference.csv")
+        data = pd.DataFrame(np.random.default_rng(42).normal(size=(2000, 29)), columns=meta["features"])
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
+            ref = folder / "ref.csv"
+            data.to_csv(ref, index=False)
             (data+50).to_csv(folder / "shift.csv", index=False)
-            self.assertLess(monitor("bundle/reference.csv", "history", folder), .3)
+            self.assertLess(monitor(ref, "history", folder, ref), .3)
             train.assert_not_called()
-            self.assertGreaterEqual(monitor(folder / "shift.csv", "history", folder), .3)
+            self.assertGreaterEqual(monitor(folder / "shift.csv", "history", folder, ref), .3)
             train.assert_called_once_with("history", meta["target"], candidate=True)

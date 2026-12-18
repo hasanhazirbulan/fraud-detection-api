@@ -17,6 +17,6 @@ jobs:
         run: |
           docker run -d --name fraud -p 127.0.0.1:8000:8000 fraud-api
           trap 'docker logs --tail 5 fraud; docker rm -f fraud' EXIT
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/health
           python benchmark.py
           python benchmark.py --clients 4

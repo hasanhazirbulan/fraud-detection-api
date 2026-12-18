@@ -9,9 +9,9 @@ from evidently.metrics import DriftedColumnsCount
 from train import train
 
 
-def monitor(current, labeled=None, output=Path(".")):
+def monitor(current, labeled=None, output=Path("."), reference=Path("bundle/reference.csv")):
     meta = json.loads(Path("bundle/metadata.json").read_text())
-    ref = pd.read_csv("bundle/reference.csv")
+    ref = pd.read_csv(reference)
     live = pd.read_csv(current)[meta["features"]]
     if len(live) < 1000 or not np.isfinite(live).all().all():
         raise ValueError("Supply at least 1000 complete transactions")
