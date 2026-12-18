@@ -70,6 +70,13 @@ Training downloads the public CSV, replaces the local bundle and builds a 5,000-
 
 ## Run the benchmark
 
+[Docker run 50299123473](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/50299123473) measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms.
+
+| Clients | Requests | Median | p95 | p99 | Slowest |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1,000 | 1.87 ms | 2.13 ms | 2.32 ms | 2.97 ms |
+| 4 | 1,000 | 5.43 ms | 7.87 ms | 8.86 ms | 10.07 ms |
+
 With the container running and the virtual environment active, run
 
 ```sh
