@@ -1,0 +1,6 @@
+*
+!api.py
+!bundle
+bundle/*
+!bundle/model.ubj
+!bundle/metadata.json

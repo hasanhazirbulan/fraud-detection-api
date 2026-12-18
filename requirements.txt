@@ -1,0 +1,9 @@
+xgboost==3.0.4
+scikit-learn==1.7.2
+mlflow==3.4.0
+fastapi==0.116.1
+uvicorn==0.35.0
+evidently==0.7.14
+pandas==2.3.2
+numpy==2.2.6
+httpx==0.28.1

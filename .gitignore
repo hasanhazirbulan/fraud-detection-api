@@ -1,0 +1,11 @@
+work/
+*.db
+*.csv
+__pycache__/
+.venv/
+mlruns/
+mlartifacts/
+candidates/
+drift.*
+.env
+.DS_Store

@@ -1,0 +1,22 @@
+name: Fraud CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx==0.28.1 numpy==2.2.6
+      - run: docker build -t fraud-api .
+      - name: Check container and measure HTTP latency
+        run: |
+          docker run -d --name fraud -p 127.0.0.1:8000:8000 fraud-api
+          trap 'docker logs --tail 5 fraud; docker rm -f fraud' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          python benchmark.py
+          python benchmark.py --clients 4
