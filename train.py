@@ -33,23 +33,22 @@ def train(path, target=.8, candidate=False):
     if not np.isfinite(df[FEATURES + ["Time"]]).all().all() or not df.Class.isin([0, 1]).all():
         raise ValueError("Invalid data")
     if digest == "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89":
-        # Reserve a new chronological evaluation inside the old fit partition.
-        a, b, end = df.Time.quantile([.30, .50, .60])
-        df = df[df.Time < end]
+        # Preserve the original public benchmark boundaries.
+        a, b = df.Time.quantile([.30, .50])
     else:
         a, b = df.Time.quantile([.6, .8])
-    floor = target
     fit, val, test = df[df.Time < a], df[df.Time.between(a, b, inclusive="left")], df[df.Time >= b]
     if any(d.Class.nunique() != 2 for d in (fit, val, test)):
         raise ValueError("Both classes required in each time window")
+    floor = min(1., (np.ceil(target * val.Class.sum()) + 1) / val.Class.sum())
     mlflow.set_experiment("card-fraud")
     with mlflow.start_run(run_name="drift-candidate" if candidate else "training") as run:
         mlflow.log_params(dict(sha256=digest, target=target, selection_floor=floor, validation_start=a, test_start=b,
                                fit_rows=len(fit), validation_rows=len(val), test_rows=len(test)))
         best = None
         ratio = (fit.Class == 0).sum() / fit.Class.sum()
-        for depth in (2, 3, 4, 6):
-            for weight in (1., 5., np.sqrt(ratio), ratio):
+        for depth in (2, 3, 4, 5, 6):
+            for weight in (1., 2., 5., 10., np.sqrt(ratio), ratio):
                 with mlflow.start_run(nested=True) as trial:
                     params = dict(max_depth=depth, scale_pos_weight=float(weight), n_estimators=240,
                                   learning_rate=.08, tree_method="hist", n_jobs=4, random_state=42)

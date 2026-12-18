@@ -1,15 +1,15 @@
 {
   "metrics": {
-    "validation_precision": 0.9454545454545454,
-    "validation_recall": 0.8,
-    "threshold": 0.3670097291469574,
-    "test_precision": 0.6869565217391305,
-    "test_recall": 0.8681318681318682,
-    "test_ap": 0.8300229467599483,
-    "tn": 28352,
-    "fp": 36,
-    "fn": 12,
-    "tp": 79
+    "validation_precision": 0.9137931034482759,
+    "validation_recall": 0.8153846153846154,
+    "threshold": 0.16305187344551086,
+    "test_precision": 0.6085526315789473,
+    "test_recall": 0.8295964125560538,
+    "test_ap": 0.7647911574421734,
+    "tn": 142062,
+    "fp": 119,
+    "fn": 38,
+    "tp": 185
   },
   "features": [
     "V1",
@@ -44,6 +44,6 @@
   ],
   "target": 0.8,
   "sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
-  "run": "3b0d21967af949a0b56559fa269d988e",
-  "version": "2"
+  "run": "89de58410a3b476bbfc6bdc8ad4625d6",
+  "version": "3"
 }

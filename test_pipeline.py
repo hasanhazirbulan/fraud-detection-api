@@ -15,6 +15,18 @@ class Tests(unittest.TestCase):
     def test_threshold(self):
         self.assertEqual(choose([1,0,1,0], [.9,.8,.7,.1], 1), (2/3, 1, .7))
 
+    def test_published_windows(self):
+        report = json.loads(Path("docs/results.json").read_text())
+        self.assertEqual(report["run"], meta["run"])
+        self.assertEqual(report["target"], meta["target"])
+        *windows, total = report["windows"]
+        self.assertEqual(len(windows), 3)
+        for row in windows:
+            self.assertGreaterEqual(row["tp"] / (row["tp"] + row["fn"]), meta["target"])
+        for key in ("tp", "fp", "fn", "tn"):
+            self.assertEqual(sum(row[key] for row in windows), total[key])
+            self.assertEqual(total[key], meta["metrics"][key])
+
     def test_api(self):
         client = TestClient(app)
         row = json.loads(Path("example.json").read_text())
