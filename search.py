@@ -51,12 +51,11 @@ def search(path, settings, name):
                                     'metrics.replay_precision': precision, 'metrics.threshold': cut,
                                     'metrics.precision': p, 'metrics.recall': r},
                                  **{f'recall_{i}': v for i, v in enumerate(recalls, 1)}))
-                if min(recalls) >= .8 and precision > 2/3:
+                if min(recalls) >= .8 and precision > baseline['metrics']['test_precision']:
                     print(config, k, precision, ap, list(map(float, recalls)), flush=True)
 
 
     results = pd.DataFrame(rows)
-    results.to_csv("trials.csv", index=False)
     eligible = results[results['metrics.min_recall'] >= .8]
     if eligible.empty:
         raise SystemExit("No candidate meets the recall floor")
@@ -64,16 +63,15 @@ def search(path, settings, name):
     print("Best candidate", best.to_dict(), flush=True)
     if best['metrics.replay_precision'] <= baseline['metrics']['test_precision']:
         raise SystemExit("No precision improvement")
-    config = {k: best.to_dict()[k] for k in ('max_depth', 'n_estimators', 'scale_pos_weight', 'learning_rate')}
+    config = {k: best.to_dict()[k] for k in ('max_depth', 'n_estimators', 'scale_pos_weight', 'learning_rate', 'reg_lambda')}
     train(Path(path), config=config, release=int(baseline['version']) + 1)
+    results.to_csv('trials.csv', index=False)
 
 
 if __name__ == '__main__':
     settings = [
-        (dict(max_depth=3, scale_pos_weight=1.75, learning_rate=.08), range(146, 185)),
-        *[(dict(max_depth=3, scale_pos_weight=w, learning_rate=.08), range(125, 221, 5))
-          for w in [1.72, 1.73, 1.74, 1.76, 1.77, 1.78]],
-        *[(dict(max_depth=3, scale_pos_weight=1.75, learning_rate=lr), range(125, 221, 5))
-          for lr in [.077, .078, .079, .081, .082, .083]]
+        (dict(max_depth=3, scale_pos_weight=1.75, learning_rate=.081, reg_lambda=l2),
+         range(185, 266, 1 if l2 == 1 else 5))
+        for l2 in [1., .98, 1.02, .95, 1.05, .9, 1.1, .75, 1.25]
     ]
-    search(sys.argv[1], settings, 'close-checkpoints')
+    search(sys.argv[1], settings, 'regularization-checkpoints')

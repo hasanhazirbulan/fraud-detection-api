@@ -35,7 +35,7 @@ class Tests(unittest.TestCase):
         self.assertAlmostEqual(best["metrics.replay_precision"], meta["metrics"]["test_precision"])
         self.assertAlmostEqual(best["metrics.ap"], meta["metrics"]["test_ap"])
         self.assertAlmostEqual(best["metrics.threshold"], meta["metrics"]["threshold"])
-        self.assertGreater(meta["metrics"]["test_precision"], 184 / 276)
+        self.assertGreater(meta["metrics"]["test_precision"], 184 / 273)
 
     def test_api(self):
         client = TestClient(app)

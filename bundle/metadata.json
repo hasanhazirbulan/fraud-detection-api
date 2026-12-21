@@ -2,24 +2,25 @@
   "parameters": {
     "max_depth": 3,
     "scale_pos_weight": 1.75,
-    "n_estimators": 215,
+    "n_estimators": 206,
     "learning_rate": 0.081,
     "tree_method": "hist",
     "n_jobs": 4,
     "random_state": 42,
     "subsample": 1.0,
     "colsample_bytree": 1.0,
-    "min_child_weight": 1
+    "min_child_weight": 1,
+    "reg_lambda": 1.0
   },
   "metrics": {
     "validation_precision": 0.9298245614035088,
     "validation_recall": 0.8153846153846154,
-    "threshold": 0.22637397050857544,
-    "test_precision": 0.673992673992674,
+    "threshold": 0.23333962261676788,
+    "test_precision": 0.6764705882352942,
     "test_recall": 0.8251121076233184,
-    "test_ap": 0.7523543320563421,
-    "tn": 142092,
-    "fp": 89,
+    "test_ap": 0.7546027477953674,
+    "tn": 142093,
+    "fp": 88,
     "fn": 39,
     "tp": 184
   },
@@ -56,7 +57,7 @@
   ],
   "target": 0.8,
   "sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
-  "run": "03771a12b1884c0da7d60bb5bb14fd8b",
-  "registry_version": "1",
-  "version": "8"
+  "run": "322a569a48ee4a6aa90166be1f18aee5",
+  "registry_version": "9",
+  "version": "9"
 }
