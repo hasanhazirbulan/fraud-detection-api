@@ -8,7 +8,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
-from xgboost import XGBClassifier
+from xgboost import DMatrix, XGBClassifier
 
 from train import FEATURES, choose, train
 
@@ -23,6 +23,7 @@ def search(path, settings, name):
     fit = data[data.Time < a]
     later = data[data.Time >= a]
     x = later[FEATURES].to_numpy(dtype='float32')
+    replay = DMatrix(x, feature_names=FEATURES, nthread=4)
     y = later.Class.to_numpy()
     n = sum(later.Time < b)
     groups = np.searchsorted([b, c, d], later.Time.to_numpy(), side='right')
@@ -34,7 +35,7 @@ def search(path, settings, name):
             params = dict(tree_method='hist', n_jobs=4, random_state=42, **config)
             model = XGBClassifier(**params, n_estimators=max(steps)).fit(fit[FEATURES], fit.Class)
             for k in steps:
-                scores = model.predict_proba(x, iteration_range=(0, k))[:, 1]
+                scores = model.get_booster().predict(replay, iteration_range=(0, k))
                 p, r, cut = choose(y[:n], scores[:n], .8)
                 flags = scores >= cut
                 recalls = [flags[idx].mean() for idx in frauds]
@@ -68,6 +69,11 @@ def search(path, settings, name):
 
 
 if __name__ == '__main__':
-    settings = [(dict(max_depth=3, scale_pos_weight=w, learning_rate=lr), range(120, 221, 10))
-                for w in [1.75, 1.7, 1.8, 1.6, 1.9, 1.65, 1.85] for lr in [.08, .075, .085]]
-    search(sys.argv[1], settings, 'weight-refinement')
+    settings = [
+        (dict(max_depth=3, scale_pos_weight=1.75, learning_rate=.08), range(146, 185)),
+        *[(dict(max_depth=3, scale_pos_weight=w, learning_rate=.08), range(125, 221, 5))
+          for w in [1.72, 1.73, 1.74, 1.76, 1.77, 1.78]],
+        *[(dict(max_depth=3, scale_pos_weight=1.75, learning_rate=lr), range(125, 221, 5))
+          for lr in [.077, .078, .079, .081, .082, .083]]
+    ]
+    search(sys.argv[1], settings, 'close-checkpoints')
