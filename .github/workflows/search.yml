@@ -1,0 +1,32 @@
+name: Compare fraud models
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MLFLOW_TRACKING_URI: sqlite:///search.db
+      EVIDENTLY_TELEMETRY_OPT_OUT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sed 's/^xgboost==/xgboost-cpu==/' requirements.txt > cpu.txt
+          pip install -q -r cpu.txt
+      - run: curl -fsSL --retry 3 https://storage.googleapis.com/download.tensorflow.org/data/creditcard.csv -o creditcard.csv
+      - run: python search.py creditcard.csv
+      - run: python evaluate.py creditcard.csv --output docs/results.json
+      - run: python -m unittest -v
+      - run: python -c 'import json,api; print(api.predict(api.Transaction(**json.load(open("example.json")))))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-candidate
+          path: |
+            bundle/model.ubj
+            bundle/metadata.json
+            docs/results.json
+            trials.csv

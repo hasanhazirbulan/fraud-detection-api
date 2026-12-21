@@ -21,7 +21,7 @@ def choose(y, scores, target):
     return float(p[i]), float(r[i]), float(t[i])
 
 
-def train(path, target=.8, candidate=False):
+def train(path, target=.8, candidate=False, config=None, release=None):
     if not 0 < target <= 1:
         raise ValueError("Recall must be in (0, 1]")
     if path is None:
@@ -48,6 +48,8 @@ def train(path, target=.8, candidate=False):
         params = dict(max_depth=3, scale_pos_weight=1.75, n_estimators=165,
                       learning_rate=.08, tree_method="hist", n_jobs=4, random_state=42,
                       subsample=1.0, colsample_bytree=1.0, min_child_weight=1)
+        if config is not None:
+            params.update(config)
         mlflow.log_params(params)
         model = XGBClassifier(**params).fit(fit[FEATURES], fit.Class)
         p, r, t = choose(val.Class, model.predict_proba(val[FEATURES])[:, 1], floor)
@@ -68,7 +70,8 @@ def train(path, target=.8, candidate=False):
         model.save_model(dest / "model.ubj")
         fit[FEATURES].sample(min(5000,len(fit)), random_state=42).to_csv(dest / "reference.csv", index=False)
         meta = dict(parameters=params, metrics=metrics, features=FEATURES, target=target, sha256=digest,
-                    run=run.info.run_id, version=str(info.registered_model_version))
+                    run=run.info.run_id, registry_version=str(info.registered_model_version),
+                    version=str(release if release is not None else info.registered_model_version))
         (dest / "metadata.json").write_text(json.dumps(meta, indent=2))
         mlflow.log_artifacts(str(dest), "bundle")
         print(dest, metrics)
