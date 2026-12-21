@@ -1,21 +1,21 @@
 <svg viewBox="0 0 900 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title">
-<title id="title">Out of 75 frauds the new model caught 60 and missed 15. Of 97 alerts, 37 were false alarms.</title>
+<title id="title">Out of 75 frauds the new model caught 60 and missed 15. Of 95 alerts, 35 were false alarms.</title>
 <rect width="900" height="280" rx="18" fill="#0e192a"/>
 <g font-family="system-ui,sans-serif" fill="#f4f7fb">
 <text x="36" y="44" font-size="17" fill="#acbdd2" letter-spacing="2">FINAL WINDOW   /   56,962 TRANSACTIONS</text>
 <g font-size="21" font-weight="600">
 <text x="36" y="96">75 frauds</text>
-<text x="36" y="193">97 alerts</text>
+<text x="36" y="193">95 alerts</text>
 </g>
 <g fill="#39d7b5">
-<rect x="195" y="75" width="528" height="24" rx="5"/>
-<rect x="195" y="172" width="406" height="24" rx="5"/>
+<rect x="195" y="75" width="525" height="24" rx="5"/>
+<rect x="195" y="172" width="414" height="24" rx="5"/>
 </g>
-<rect x="727" y="75" width="128" height="24" rx="5" fill="#ff9478"/>
-<rect x="605" y="172" width="250" height="24" rx="5" fill="#efbc60"/>
+<rect x="724" y="75" width="131" height="24" rx="5" fill="#ff9478"/>
+<rect x="613" y="172" width="242" height="24" rx="5" fill="#efbc60"/>
 <g font-size="18">
-<text x="195" y="128">60 caught · 80% recall</text>
+<text x="195" y="128">60 caught · 80.00% recall</text>
 <text x="855" y="128" text-anchor="end">15 missed</text>
-<text x="195" y="225">60 confirmed · 61.86% precision</text>
-<text x="855" y="225" text-anchor="end">37 false alarms</text>
+<text x="195" y="225">60 confirmed · 63.16% precision</text>
+<text x="855" y="225" text-anchor="end">35 false alarms</text>
 </g></g></svg>
