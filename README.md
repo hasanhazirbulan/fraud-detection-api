@@ -5,14 +5,14 @@
 
 I wanted to catch at least four in five frauds in **each** time window. How many legitimate payments would I send to review, and could I return each decision in under 50 ms?
 
-I cut the model from 240 trees to 160. On the same 142,404 transactions, it caught 185 frauds and sent 117 legitimate payments to review. That's two fewer false alarms with the same number of frauds caught in each window.
+Of the 276 payments version 7 flagged, 184 were frauds. That puts precision at **66.67%**, up from 61.26%. The review team would see 25 fewer false alarms at the cost of one more missed fraud.
 
-![The last window had 60 detected frauds, 15 missed frauds and 43 false alarms](docs/review.svg)
+![The last window had 60 detected frauds, 15 missed frauds and 37 false alarms](docs/review.svg)
 
 | Across 142,404 transactions | Lowest window recall | Overall recall | Precision | False alarms |
 | --- | ---: | ---: | ---: | ---: |
-| [Version 3](https://github.com/hasanhazirbulan/fraud-detection-api/tree/227c2a3) | 80.00% | 82.96% | 60.86% | 119 |
-| **Version 6** | **80.00%** | **82.96%** | **61.26%** | **117** |
+| [Version 6](https://github.com/hasanhazirbulan/fraud-detection-api/tree/6d2e422) | 80.00% | 82.96% | 61.26% | 117 |
+| **Version 7** | **80.00%** | **82.51%** | **66.67%** | **92** |
 
 [Try a transaction](#try-a-transaction) · [How I built it](#how-i-built-it) · [Reproduce the results](#reproduce-the-results) · [Run the benchmark](#run-the-benchmark) · [Roadmap](#what-id-improve-next)
 
@@ -32,24 +32,24 @@ In a second terminal run
 curl -s -H 'Content-Type: application/json' --data @example.json http://127.0.0.1:8000/predict
 ```
 
-The example returns a score near 0.000473 and `flag: false`. A score of 0.174777 or higher, rounded here for readability, sends the transaction to review. The score comes from a weighted classifier and isn't a calibrated probability. The API also returns the MLflow run and model version.
+The example returns a score near 0.000380 and `flag: false`. A score of 0.239823 or higher, rounded here for readability, sends the transaction to review. The score comes from a weighted classifier and isn't a calibrated probability. The API also returns the MLflow run and model version.
 
 ## How I built it
 
-I sorted the 284,807 transactions by time and kept equal timestamps together. The published model learned from the first 30%. I picked its threshold on the next 20% by maximizing precision at a minimum of 80% recall, breaking ties by recall. It caught 52 of 65 frauds there, with 58 alerts and 89.66% precision. The API uses that single threshold across all three later windows. Time and Class stay out of the features.
+I sorted 284,807 transactions by time and kept equal timestamps together. I trained the winning model on the first 30% and picked its threshold on the next 20%. I chose the highest precision that caught at least 80% of validation frauds, breaking ties by recall. It caught 52 of 65 frauds in 58 alerts. Time and Class stay out of the features.
 
-I tried two other training splits first. MLflow versions 4 and 5 each missed a release requirement. Version 4 produced 467 false alarms and version 5 missed the final window's recall floor.
+I compared [921 logged trials](trials.csv), including repeated checkpoints. I varied the training period, tree depth, learning rate, sampling, regularization, class weight and threshold rule. Of those trials, 206 met the recall floor in every later window. I ranked them by overall precision and broke ties with average precision.
 
-I then compared [222 trials](trials.csv) across training periods, class weights, tree depths, sampling settings and boosting rounds. I replayed the 169 trials with at least 85% validation precision. Of those, 67 cleared 80% recall in every window. The best overall replay precision came from 160 trees at depth 3 with a positive class weight of 2. The training script uses those settings and recalculates the threshold.
+The winner uses 165 trees, depth 3 and a positive class weight of 1.75. I kept one threshold across all three windows. The training script uses those settings and recalculates the threshold on validation data.
 
 | Later transactions | Rows | Caught / frauds | False alarms | Recall | Precision |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 50–60% | 28,479 | 79 / 91 | 30 | 86.81% | 72.48% |
-| 60–80% | 56,963 | 46 / 57 | 44 | 80.70% | 51.11% |
-| 80–100% | 56,962 | 60 / 75 | 43 | 80.00% | 58.25% |
-| **Combined** | **142,404** | **185 / 223** | **117** | **82.96%** | **61.26%** |
+| 50–60% | 28,479 | 78 / 91 | 23 | 85.71% | 77.23% |
+| 60–80% | 56,963 | 46 / 57 | 32 | 80.70% | 58.97% |
+| 80–100% | 56,962 | 60 / 75 | 37 | 80.00% | 61.86% |
+| **Combined** | 142,404 | 184 / 223 | 92 | 82.51% | 66.67% |
 
-**The trade-off** — Precision improved at the chosen threshold. Average precision across thresholds fell from 0.765 to 0.747. I'd recheck the ranking if the review team changed its capacity.
+**The trade-off** — The first window lost one detection and saved seven false alarms. The next two windows kept the same number of detections and saved another 18 false alarms. Average precision across thresholds rose from 0.747 to 0.752.
 
 **What the replay tells me** — I used these [historical windows](docs/results.json) to compare candidates. That makes the gain a development result. The final window cleared 80% exactly, so one more miss would put it below target. I'd verify the model on a fresh labeled period before rollout.
 
@@ -72,12 +72,12 @@ The evaluator exits with a failure if any window misses the recall floor. Traini
 
 ## Run the benchmark
 
-[Docker run 50300866557](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/50300866557) measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms.
+[Docker run 50302068572](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/50302068572) measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms.
 
 | Clients | Requests | Median | p95 | p99 | Slowest |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1,000 | 1.72 ms | 2.24 ms | 2.46 ms | 2.76 ms |
-| 4 | 1,000 | 4.92 ms | 7.30 ms | 8.35 ms | 9.31 ms |
+| 1 | 1,000 | 1.18 ms | 1.44 ms | 1.69 ms | 2.15 ms |
+| 4 | 1,000 | 3.92 ms | 5.99 ms | 6.89 ms | 9.08 ms |
 
 With the container running and the virtual environment active, run
 
