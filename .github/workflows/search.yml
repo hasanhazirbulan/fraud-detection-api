@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      MLFLOW_TRACKING_URI: sqlite:///search.db
+      MLFLOW_TRACKING_URI: file://${{ github.workspace }}/mlruns
       EVIDENTLY_TELEMETRY_OPT_OUT: "1"
     steps:
       - uses: actions/checkout@v4

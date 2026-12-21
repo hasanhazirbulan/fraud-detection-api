@@ -7,3 +7,5 @@ evidently==0.7.14
 pandas==2.3.2
 numpy==2.2.6
 httpx==0.28.1
+
+SQLAlchemy==2.0.44
