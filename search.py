@@ -64,7 +64,7 @@ def search(path, settings, name):
     print("Best candidate", best.to_dict(), flush=True)
     if best['metrics.replay_precision'] <= baseline['metrics']['test_precision']:
         raise SystemExit("No precision improvement")
-    config = {k: best[k] for k in ('max_depth', 'n_estimators', 'scale_pos_weight', 'learning_rate')}
+    config = {k: best.to_dict()[k] for k in ('max_depth', 'n_estimators', 'scale_pos_weight', 'learning_rate')}
     train(Path(path), config=config, release=int(baseline['version']) + 1)
 
 
