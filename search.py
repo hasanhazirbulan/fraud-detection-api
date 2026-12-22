@@ -70,8 +70,9 @@ def search(path, settings, name):
 
 if __name__ == '__main__':
     settings = [
-        (dict(max_depth=3, scale_pos_weight=1.75, learning_rate=.081, reg_lambda=l2),
-         range(185, 266, 1 if l2 == 1 else 5))
-        for l2 in [1., .98, 1.02, .95, 1.05, .9, 1.1, .75, 1.25]
+        (dict(max_depth=3, scale_pos_weight=weight, learning_rate=rate, reg_lambda=1.),
+         range(160, 246, 3))
+        for weight in (1.745, 1.755, 1.74, 1.76, 1.75, 1.73, 1.77)
+        for rate in (.081, .0805, .0815)
     ]
-    search(sys.argv[1], settings, 'regularization-checkpoints')
+    search(sys.argv[1], settings, 'v10-weight-checkpoints')
