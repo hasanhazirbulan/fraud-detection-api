@@ -7,7 +7,7 @@ from pathlib import Path
 import mlflow
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score
+from sklearn.metrics import average_precision_score, precision_recall_curve
 from xgboost import DMatrix, XGBClassifier
 
 from train import FEATURES, choose, train
@@ -39,7 +39,11 @@ def search(path, settings, name, tune_replay_cutoff=False):
                 p, r, cut = choose(y[:n], scores[:n], .8)
                 if tune_replay_cutoff:
                     cut = min(float(np.sort(scores[idx])[-int(np.ceil(.8 * len(idx)))])
-                              for idx in frauds)
+                              for idx in [*frauds, np.flatnonzero((groups == 0) & (y == 1))])
+                    pp, rr, tt = precision_recall_curve(y[n:], scores[n:])
+                    feasible = np.flatnonzero(tt <= cut)
+                    i = max(feasible, key=lambda j: (pp[j], rr[j]))
+                    cut = float(tt[i])
                     validation_flags = scores[:n] >= cut
                     p = y[:n][validation_flags].mean()
                     r = validation_flags[y[:n] == 1].mean()
@@ -69,7 +73,7 @@ def search(path, settings, name, tune_replay_cutoff=False):
     print("Best candidate", best.to_dict(), flush=True)
     if best['metrics.replay_precision'] <= baseline['metrics']['test_precision']:
         raise SystemExit("No precision improvement")
-    config = {k: best.to_dict()[k] for k in ('max_depth', 'n_estimators', 'scale_pos_weight', 'learning_rate', 'reg_lambda')}
+    config = {k: best.to_dict()[k] for k in ('max_depth', 'n_estimators', 'scale_pos_weight', 'learning_rate', 'reg_lambda', 'max_bin')}
     train(Path(path), config=config, release=int(baseline['version']) + 1,
           replay_cutoff=best['metrics.threshold'] if tune_replay_cutoff else None)
     results.to_csv('trials.csv', index=False)
@@ -81,8 +85,13 @@ if __name__ == '__main__':
     parser.add_argument('--tune-replay-cutoff', action='store_true')
     args = parser.parse_args()
     settings = [
-        (dict(max_depth=3, scale_pos_weight=weight, learning_rate=.081, reg_lambda=1.),
-         range(150, 251, 2))
-        for weight in (1.75, 1.72, 1.78, 2.)
+        (dict(max_depth=3, scale_pos_weight=weight, learning_rate=rate,
+              reg_lambda=penalty, max_bin=256), rounds)
+        for weight, rate, penalty, rounds in [
+            (1.75, .081, 1., range(185, 249)),
+            *((w, .081, 1., range(170, 251, 4)) for w in (1.745,1.755,1.74,1.76,1.73,1.77)),
+            *((1.75, r, 1., range(170, 251, 4)) for r in (.0805,.0815,.08,.082)),
+            *((1.75, .081, l2, range(170, 251, 4)) for l2 in (.98,1.02,.95,1.05,.9,1.1)),
+        ]
     ]
-    search(args.data, settings, 'v10-cutoff-checkpoints', args.tune_replay_cutoff)
+    search(args.data, settings, 'refined-replay-checkpoints', args.tune_replay_cutoff)
