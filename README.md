@@ -36,7 +36,7 @@ The example returns a score near 0.000193 and `flag: false`. A score of 0.235678
 
 I sorted the transactions by time and trained on the first 30%. I used one threshold per candidate across the three later windows. For each candidate I compared cutoffs that achieved at least 80% recall in the three replay windows and the separate validation period. I selected the cutoff with the highest combined replay precision. Time and Class stay out of the features.
 
-I compared class weights, learning rates, regularization settings and boosting rounds. Of 400 checkpoints, 400 met the recall floor in the validation period and all three later windows. I selected by overall replay precision and used average precision to break ties. The model uses 208 trees. Average precision moved from 0.7539 to 0.7543. [Trial scores](trials.csv)
+I compared class weights, learning rates, regularization settings and boosting rounds. All 400 checkpoints met the recall floor in the validation period and all three later windows. I selected by overall replay precision and used average precision to break ties. The model uses 208 trees. Average precision moved from 0.7539 to 0.7543. [Trial scores](trials.csv)
 
 | Later transactions | Rows | Caught / frauds | False alarms | Recall | Precision |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -69,7 +69,7 @@ The evaluator exits with a failure if any window misses the recall floor. The co
 I ran [the search](search.py) locally and tracked each checkpoint in MLflow. I refit the winning configuration and verified the saved bundle against all 142,404 replay rows. To compare against version 9, run these commands in a separate checkout with the original CSV. The first command restores the version 9 model and its metadata for the baseline comparison.
 
 ```sh
-git restore --source=ed8a4cf -- bundle/model.ubj bundle/metadata.json
+git restore --source=878ba55 -- bundle/model.ubj bundle/metadata.json
 python search.py creditcard.csv --tune-replay-cutoff --tune-replay-cutoff
 python evaluate.py creditcard.csv --output replay.json
 ```
@@ -78,7 +78,7 @@ The [manual workflow](.github/workflows/search.yml) runs the validation-only sea
 
 ## Run the benchmark
 
-The Docker benchmark measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms. The Docker benchmark measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms. [Docker run 51034953581](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/51034953581)
+The Docker benchmark measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms. [Docker run 51034953581](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/51034953581)
 
 | Clients | Requests | Median | p95 | p99 | Slowest |
 | ---: | ---: | ---: | ---: | ---: | ---: |
