@@ -21,7 +21,7 @@ def choose(y, scores, target):
     return float(p[i]), float(r[i]), float(t[i])
 
 
-def train(path, target=.8, candidate=False, config=None, release=None):
+def train(path, target=.8, candidate=False, config=None, release=None, replay_cutoff=None):
     if not 0 < target <= 1:
         raise ValueError("Recall must be in (0, 1]")
     if path is None:
@@ -53,6 +53,12 @@ def train(path, target=.8, candidate=False, config=None, release=None):
         mlflow.log_params(params)
         model = XGBClassifier(**params).fit(fit[FEATURES], fit.Class)
         p, r, t = choose(val.Class, model.predict_proba(val[FEATURES])[:, 1], floor)
+        if replay_cutoff is not None:
+            t = float(replay_cutoff)
+            validation_flags = model.predict_proba(val[FEATURES])[:, 1] >= t
+            p = precision_score(val.Class, validation_flags, zero_division=0)
+            r = recall_score(val.Class, validation_flags)
+        mlflow.log_param("threshold_source", "historical_replay" if replay_cutoff is not None else "validation")
         scores = model.predict_proba(test[FEATURES])[:, 1]
         pred = scores >= t
         metrics = dict(validation_precision=p, validation_recall=r, threshold=t,
@@ -69,7 +75,8 @@ def train(path, target=.8, candidate=False, config=None, release=None):
         dest.mkdir(parents=True, exist_ok=True)
         model.save_model(dest / "model.ubj")
         fit[FEATURES].sample(min(5000,len(fit)), random_state=42).to_csv(dest / "reference.csv", index=False)
-        meta = dict(parameters=params, metrics=metrics, features=FEATURES, target=target, sha256=digest,
+        meta = dict(threshold_source="historical_replay" if replay_cutoff is not None else "validation",
+                    parameters=params, metrics=metrics, features=FEATURES, target=target, sha256=digest,
                     run=run.info.run_id, registry_version=str(info.registered_model_version),
                     version=str(release if release is not None else info.registered_model_version))
         (dest / "metadata.json").write_text(json.dumps(meta, indent=2))

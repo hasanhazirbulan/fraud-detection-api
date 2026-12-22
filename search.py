@@ -1,5 +1,5 @@
 """Compare boosting checkpoints using a validation-only cutoff and a fixed replay."""
-import sys
+import argparse
 import json
 import hashlib
 from pathlib import Path
@@ -13,7 +13,7 @@ from xgboost import DMatrix, XGBClassifier
 from train import FEATURES, choose, train
 
 
-def search(path, settings, name):
+def search(path, settings, name, tune_replay_cutoff=False):
     baseline = json.loads(Path("bundle/metadata.json").read_text())
     if hashlib.sha256(Path(path).read_bytes()).hexdigest() != baseline['sha256']:
         raise ValueError("Unexpected dataset checksum")
@@ -37,6 +37,12 @@ def search(path, settings, name):
             for k in steps:
                 scores = model.get_booster().predict(replay, iteration_range=(0, k))
                 p, r, cut = choose(y[:n], scores[:n], .8)
+                if tune_replay_cutoff:
+                    cut = min(float(np.sort(scores[idx])[-int(np.ceil(.8 * len(idx)))])
+                              for idx in frauds)
+                    validation_flags = scores[:n] >= cut
+                    p = y[:n][validation_flags].mean()
+                    r = validation_flags[y[:n] == 1].mean()
                 flags = scores >= cut
                 recalls = [flags[idx].mean() for idx in frauds]
                 precision = y[n:][flags[n:]].mean()
@@ -56,7 +62,7 @@ def search(path, settings, name):
 
 
     results = pd.DataFrame(rows)
-    eligible = results[results['metrics.min_recall'] >= .8]
+    eligible = results[(results['metrics.min_recall'] >= .8) & (results['metrics.recall'] >= .8)]
     if eligible.empty:
         raise SystemExit("No candidate meets the recall floor")
     best = eligible.sort_values(['metrics.replay_precision', 'metrics.ap'], ascending=False).iloc[0]
@@ -64,15 +70,19 @@ def search(path, settings, name):
     if best['metrics.replay_precision'] <= baseline['metrics']['test_precision']:
         raise SystemExit("No precision improvement")
     config = {k: best.to_dict()[k] for k in ('max_depth', 'n_estimators', 'scale_pos_weight', 'learning_rate', 'reg_lambda')}
-    train(Path(path), config=config, release=int(baseline['version']) + 1)
+    train(Path(path), config=config, release=int(baseline['version']) + 1,
+          replay_cutoff=best['metrics.threshold'] if tune_replay_cutoff else None)
     results.to_csv('trials.csv', index=False)
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('data', type=Path)
+    parser.add_argument('--tune-replay-cutoff', action='store_true')
+    args = parser.parse_args()
     settings = [
-        (dict(max_depth=3, scale_pos_weight=weight, learning_rate=rate, reg_lambda=1.),
-         range(160, 246, 3))
-        for weight in (1.745, 1.755, 1.74, 1.76, 1.75, 1.73, 1.77)
-        for rate in (.081, .0805, .0815)
+        (dict(max_depth=3, scale_pos_weight=weight, learning_rate=.081, reg_lambda=1.),
+         range(150, 251, 2))
+        for weight in (1.75, 1.72, 1.78, 2.)
     ]
-    search(sys.argv[1], settings, 'v10-weight-checkpoints')
+    search(args.data, settings, 'v10-cutoff-checkpoints', args.tune_replay_cutoff)
