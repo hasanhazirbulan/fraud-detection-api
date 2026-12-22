@@ -5,12 +5,12 @@
 
 I wanted to catch at least four in five frauds in **each** time window. How many legitimate payments would I send to review, and could I return each decision in under 50 ms?
 
-I flagged 273 payments and caught 185 frauds in the historical replay. Precision rose from 67.65% to **67.77%**. Each window reached at least 80% recall.
+I flagged 272 payments and caught 185 frauds in the historical replay. Precision rose from 67.77% to **68.01%**. Each window reached at least 80% recall.
 
 | Across 142,404 transactions | Lowest window recall | Overall recall | Precision | False alarms |
 | --- | ---: | ---: | ---: | ---: |
-| [Version 9](https://github.com/hasanhazirbulan/fraud-detection-api/tree/ed8a4cf) | 80.00% | 82.51% | 67.65% | 88 |
-| **Version 10** | **80.00%** | **82.96%** | **67.77%** | **88** |
+| [Version 10](https://github.com/hasanhazirbulan/fraud-detection-api/tree/878ba55) | 80.00% | 82.96% | 67.77% | 88 |
+| **Version 11** | **80.00%** | **82.96%** | **68.01%** | **87** |
 
 [Try a transaction](#try-a-transaction) · [How I built it](#how-i-built-it) · [Reproduce the results](#reproduce-the-results) · [Run the benchmark](#run-the-benchmark) · [Roadmap](#what-id-improve-next)
 
@@ -30,20 +30,20 @@ In a second terminal run
 curl -s -H 'Content-Type: application/json' --data @example.json http://127.0.0.1:8000/predict
 ```
 
-The example returns a score near 0.000167 and `flag: false`. A score of 0.222746 or higher, rounded here for readability, sends the transaction to review. The score comes from a weighted classifier and isn't a calibrated probability. The API also returns the MLflow run ID and release number.
+The example returns a score near 0.000193 and `flag: false`. A score of 0.235678 or higher, rounded here for readability, sends the transaction to review. The score comes from a weighted classifier and isn't a calibrated probability. The API also returns the MLflow run ID and release number.
 
 ## How I built it
 
-I sorted the transactions by time, and trained on the first 30%. I used one threshold per candidate across the three later windows. I set each threshold to the highest score cutoff that achieved at least 80% recall in all three windows, then filtered out candidates below 80% recall on the separate validation period. Time and Class stay out of the features.
+I sorted the transactions by time and trained on the first 30%. I used one threshold per candidate across the three later windows. For each candidate I compared cutoffs that achieved at least 80% recall in the three replay windows and the separate validation period. I selected the cutoff with the highest combined replay precision. Time and Class stay out of the features.
 
-I compared class weights, learning rates and boosting rounds. Of 204 checkpoints, 138 met the recall floor in the validation period and all three later windows. I selected by overall replay precision and used average precision to break ties. The model uses 220 trees. Average precision moved from 0.7546 to 0.7539. [Trial scores](trials.csv)
+I compared class weights, learning rates, regularization settings and boosting rounds. Of 400 checkpoints, 400 met the recall floor in the validation period and all three later windows. I selected by overall replay precision and used average precision to break ties. The model uses 208 trees. Average precision moved from 0.7539 to 0.7543. [Trial scores](trials.csv)
 
 | Later transactions | Rows | Caught / frauds | False alarms | Recall | Precision |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 50%–60% | 28,479 | 79 / 91 | 24 | 86.81% | 76.70% |
+| 50%–60% | 28,479 | 79 / 91 | 23 | 86.81% | 77.45% |
 | 60%–80% | 56,963 | 46 / 57 | 30 | 80.70% | 60.53% |
 | 80%–100% | 56,962 | 60 / 75 | 34 | 80.00% | 63.83% |
-| **Combined** | 142,404 | 185 / 223 | 88 | 82.96% | 67.77% |
+| **Combined** | 142,404 | 185 / 223 | 87 | 82.96% | 68.01% |
 
 I used the historical windows to set the cutoff and compare candidates. The reported precision and recall are development results. A fresh labeled period is needed to measure performance independently. [Replay results](docs/results.json)
 
@@ -70,20 +70,20 @@ I ran [the search](search.py) locally and tracked each checkpoint in MLflow. I r
 
 ```sh
 git restore --source=ed8a4cf -- bundle/model.ubj bundle/metadata.json
-python search.py creditcard.csv --tune-replay-cutoff
+python search.py creditcard.csv --tune-replay-cutoff --tune-replay-cutoff
 python evaluate.py creditcard.csv --output replay.json
 ```
 
-The [manual workflow](.github/workflows/search.yml) runs the validation-only search against the checked-in model. It requires a strict improvement, and applies the same recall floor.
+The [manual workflow](.github/workflows/search.yml) runs the validation-only search against the checked-in model. It requires a strict improvement and applies the same recall floor.
 
 ## Run the benchmark
 
-The Docker benchmark measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms. [Docker run 51033467207](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/51033467207)
+The Docker benchmark measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms. The Docker benchmark measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms. [Docker run 51034953581](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/51034953581)
 
 | Clients | Requests | Median | p95 | p99 | Slowest |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1,000 | 1.81 ms | 2.02 ms | 2.33 ms | 3.13 ms |
-| 4 | 1,000 | 5.33 ms | 7.82 ms | 8.96 ms | 11.29 ms |
+| 1 | 1,000 | 1.79 ms | 2.05 ms | 2.77 ms | 3.81 ms |
+| 4 | 1,000 | 5.68 ms | 9.01 ms | 11.35 ms | 13.95 ms |
 
 With the container running and the virtual environment active, run
 
