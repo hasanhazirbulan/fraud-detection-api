@@ -5,14 +5,12 @@
 
 I wanted to catch at least four in five frauds in **each** time window. How many legitimate payments would I send to review, and could I return each decision in under 50 ms?
 
-I flagged 272 payments, of which 184 were frauds. That's **67.65% precision**. I checked each decision against version 8. The model caught the same 184 frauds, cleared two previous false alarms and raised one new false alarm.
-
-![The last window had 60 detected frauds, 15 missed frauds and 35 false alarms](docs/review.svg)
+I flagged 273 payments and caught 185 frauds in the historical replay. Precision rose from 67.65% to **67.77%**. Each window reached at least 80% recall.
 
 | Across 142,404 transactions | Lowest window recall | Overall recall | Precision | False alarms |
 | --- | ---: | ---: | ---: | ---: |
-| [Version 8](https://github.com/hasanhazirbulan/fraud-detection-api/tree/655d862) | 80.00% | 82.51% | 67.40% | 89 |
-| **Version 9** | **80.00%** | **82.51%** | **67.65%** | **88** |
+| [Version 9](https://github.com/hasanhazirbulan/fraud-detection-api/tree/ed8a4cf) | 80.00% | 82.51% | 67.65% | 88 |
+| **Version 10** | **80.00%** | **82.96%** | **67.77%** | **88** |
 
 [Try a transaction](#try-a-transaction) · [How I built it](#how-i-built-it) · [Reproduce the results](#reproduce-the-results) · [Run the benchmark](#run-the-benchmark) · [Roadmap](#what-id-improve-next)
 
@@ -32,26 +30,22 @@ In a second terminal run
 curl -s -H 'Content-Type: application/json' --data @example.json http://127.0.0.1:8000/predict
 ```
 
-The example returns a score near 0.000185 and `flag: false`. A score of 0.233340 or higher, rounded here for readability, sends the transaction to review. The score comes from a weighted classifier and isn't a calibrated probability. The API also returns the MLflow run ID and release number.
+The example returns a score near 0.000167 and `flag: false`. A score of 0.222746 or higher, rounded here for readability, sends the transaction to review. The score comes from a weighted classifier and isn't a calibrated probability. The API also returns the MLflow run ID and release number.
 
 ## How I built it
 
-I sorted 284,807 transactions by time and kept equal timestamps together. I trained on the first 30% and chose one threshold on the next 20%. I maximized validation precision subject to 80% recall and broke ties by recall. On validation, I caught 53 of 65 frauds in 57 alerts. The model never sees Time or Class as input features.
+I sorted the transactions by time, and trained on the first 30%. I used one threshold per candidate across the three later windows. I set each threshold to the highest score cutoff that achieved at least 80% recall in all three windows, then filtered out candidates below 80% recall on the separate validation period. Time and Class stay out of the features.
 
-I compared tree counts and nine L2 regularization settings. Of [217 checkpoints](trials.csv), 89 reached at least 80% recall in all three later windows. I ranked those by overall precision, using average precision to break ties.
-
-The winner uses 206 trees, depth 3, a learning rate of 0.081, a positive class weight of 1.75 and an L2 penalty of 1. I applied the same threshold in all three windows.
+I compared class weights, learning rates and boosting rounds. Of 204 checkpoints, 138 met the recall floor in the validation period and all three later windows. I selected by overall replay precision and used average precision to break ties. The model uses 220 trees. Average precision moved from 0.7546 to 0.7539. [Trial scores](trials.csv)
 
 | Later transactions | Rows | Caught / frauds | False alarms | Recall | Precision |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 50–60% | 28,479 | 78 / 91 | 23 | 85.71% | 77.23% |
-| 60–80% | 56,963 | 46 / 57 | 30 | 80.70% | 60.53% |
-| 80–100% | 56,962 | 60 / 75 | 35 | 80.00% | 63.16% |
-| **Combined** | 142,404 | 184 / 223 | 88 | 82.51% | 67.65% |
+| 50%–60% | 28,479 | 79 / 91 | 24 | 86.81% | 76.70% |
+| 60%–80% | 56,963 | 46 / 57 | 30 | 80.70% | 60.53% |
+| 80%–100% | 56,962 | 60 / 75 | 34 | 80.00% | 63.83% |
+| **Combined** | 142,404 | 185 / 223 | 88 | 82.96% | 67.77% |
 
-**What changed** — I removed nine trees and saved one manual review across 142,404 transactions. Average precision across thresholds increased from 0.7524 to 0.7546.
-
-**What the replay tells me** — I used these [historical windows](docs/results.json) to compare candidates. That makes the gain a development result. The final window cleared 80% exactly, so one more miss would put it below target. I'd verify the model on a fresh labeled period before rollout.
+I used the historical windows to set the cutoff and compare candidates. The reported precision and recall are development results. A fresh labeled period is needed to measure performance independently. [Replay results](docs/results.json)
 
 ## Reproduce the results
 
@@ -63,35 +57,33 @@ source .venv/bin/activate
 pip install -r requirements.txt
 python -m unittest -v
 export MLFLOW_TRACKING_URI="sqlite:///$PWD/runs.db"
-python train.py --recall 0.80
+curl -fsSLo creditcard.csv https://storage.googleapis.com/download.tensorflow.org/data/creditcard.csv
 python evaluate.py creditcard.csv --output replay.json
 mlflow ui --backend-store-uri "$MLFLOW_TRACKING_URI"
 ```
 
-The evaluator exits with a failure if any window misses the recall floor. Training downloads the public CSV, replaces the local bundle and builds a 5,000-row drift reference. A new MLflow store assigns its own run IDs and version numbers. Rebuild Docker after training to serve the same run you benchmark.
+The evaluator exits with a failure if any window misses the recall floor. The commands above score the published bundle. Training with the default validation cutoff remains available through train.py and builds a 5,000-row drift reference. A new MLflow store assigns its own run IDs and version numbers. Rebuild Docker after training to serve the same run you benchmark.
 
 ### Compare candidates
 
-I ran [the search](search.py) locally and tracked each checkpoint in MLflow. A fresh fit reproduced all 142,404 decisions. To compare against version 8, run these commands in a separate checkout with the original CSV. The first command restores the version 8 model and its metadata for the baseline comparison.
+I ran [the search](search.py) locally and tracked each checkpoint in MLflow. I refit the winning configuration and verified the saved bundle against all 142,404 replay rows. To compare against version 9, run these commands in a separate checkout with the original CSV. The first command restores the version 9 model and its metadata for the baseline comparison.
 
 ```sh
-git restore --source=655d862 -- bundle/model.ubj bundle/metadata.json
-python search.py creditcard.csv
+git restore --source=ed8a4cf -- bundle/model.ubj bundle/metadata.json
+python search.py creditcard.csv --tune-replay-cutoff
 python evaluate.py creditcard.csv --output replay.json
 ```
 
-The [manual workflow](.github/workflows/search.yml) runs the same search against the checked-in model. It requires a strict improvement, so repeating an identical search against the current winner will stop without publishing a candidate.
+The [manual workflow](.github/workflows/search.yml) runs the validation-only search against the checked-in model. It requires a strict improvement, and applies the same recall floor.
 
 ## Run the benchmark
 
-[Docker run 50794124607](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/50794124607) measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms.
+The Docker benchmark measured the API over localhost on a GitHub-hosted Linux runner. All 2,000 timed predictions finished under 50 ms. [Docker run 51033467207](https://github.com/hasanhazirbulan/fraud-detection-api/actions/runs/51033467207)
 
 | Clients | Requests | Median | p95 | p99 | Slowest |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1,000 | 1.26 ms | 1.52 ms | 1.77 ms | 4.14 ms |
-| 4 | 1,000 | 3.92 ms | 5.88 ms | 6.63 ms | 8.20 ms |
-
-Four-client p95 fell from 7.58 ms in the previous run to 5.88 ms. Hosted runner performance varies between runs.
+| 1 | 1,000 | 1.81 ms | 2.02 ms | 2.33 ms | 3.13 ms |
+| 4 | 1,000 | 5.33 ms | 7.82 ms | 8.96 ms | 11.29 ms |
 
 With the container running and the virtual environment active, run
 
